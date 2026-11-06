@@ -1,18 +1,26 @@
 from fastapi import FastAPI
 
+from src.api.routes.auth import router as auth_router
+
+
 app = FastAPI(
-title="OTT content Aggregator Api",
-description="An API for discovering movies and TV shows across streaming platforms.",
-version="0.1.0"
+    title="OTT Content Aggregator API",
+    description="An API for discovering movies and TV shows across streaming platforms.",
+    version="0.1.0",
 )
 
+
+# Register authentication routes
+app.include_router(auth_router)
+
+
 @app.get("/")
-async def root()->dict[str,str]:
-    return{
-        
-            "message": "OTT Content Aggregator API is running"
+async def root() -> dict[str, str]:
+    return {
+        "message": "OTT Content Aggregator API is running"
     }
 
+
 @app.get("/health")
-async def health_check() -> dict[str,str]:
-    return {"status":"healthy"}
+async def health_check() -> dict[str, str]:
+    return {"status": "healthy"}
