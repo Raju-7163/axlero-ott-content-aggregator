@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 
 from src.api.routes.auth import router as auth_router
+from src.api.routes.catalog import router as catalog_router
 
 
 app = FastAPI(
@@ -12,6 +13,9 @@ app = FastAPI(
 
 # Register authentication routes
 app.include_router(auth_router)
+
+# Register catalog routes
+app.include_router(catalog_router)
 
 
 @app.get("/")
