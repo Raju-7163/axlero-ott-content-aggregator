@@ -2,6 +2,9 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from src.schemas.genre import GenreResponse
+from src.schemas.platform import PlatformResponse
+
 
 class TitleCreate(BaseModel):
     name: str = Field(min_length=1, max_length=255)
@@ -33,5 +36,8 @@ class TitleResponse(BaseModel):
     release_year: int | None
     content_type: str
     created_at: datetime
+
+    genres: list[GenreResponse]
+    platforms: list[PlatformResponse]
 
     model_config = ConfigDict(from_attributes=True)

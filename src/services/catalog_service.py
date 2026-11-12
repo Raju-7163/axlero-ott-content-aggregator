@@ -73,9 +73,17 @@ async def create_title(
     db.add(new_title)
 
     await db.commit()
-    await db.refresh(new_title)
 
-    return new_title
+    result = await db.execute(
+        select(Title)
+        .options(
+            selectinload(Title.genres),
+            selectinload(Title.platforms),
+        )
+        .where(Title.id == new_title.id)
+    )
+
+    return result.scalar_one()
 
 async def get_all_titles(
     db: AsyncSession,
@@ -83,12 +91,16 @@ async def get_all_titles(
     """
     Retrieve all movies and TV shows.
     """
-
     result = await db.execute(
-        select(Title).order_by(Title.id)
+        select(Title)
+        .options(
+            selectinload(Title.genres),
+            selectinload(Title.platforms),
+        )
+        .order_by(Title.id)
     )
 
-    return list(result.scalars().all())
+    return result.scalars().all()
 
 async def get_title_by_id(db: AsyncSession, title_id: int) -> Title | None:
     result = await db.execute(
