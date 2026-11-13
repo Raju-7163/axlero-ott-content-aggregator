@@ -399,3 +399,36 @@ def test_delete_title_invalidates_catalog_cache(
     )
 
     assert len(keys) == 0
+
+def test_create_title_with_invalid_content_type(client, auth_headers):
+    response = client.post(
+        "/catalog",
+        headers=auth_headers,
+        json={
+            "name": "Invalid Content",
+            "content_type": "invalid",
+            "genre_ids": [],
+            "platform_ids": [],
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_delete_missing_title(client, auth_headers):
+    response = client.delete(
+        "/catalog/99999",
+        headers=auth_headers,
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Title not found"
+
+
+def test_sync_endpoint_with_invalid_token(client):
+    response = client.post(
+        "/catalog/sync",
+        headers={"Authorization": "Bearer invalid.token.value"},
+    )
+
+    assert response.status_code == 401
