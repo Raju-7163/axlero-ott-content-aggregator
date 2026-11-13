@@ -23,6 +23,10 @@ from src.services.catalog_cache_service import (
     invalidate_catalog_cache,
 )
 
+from fastapi import BackgroundTasks
+
+from src.schemas.sync import SyncAccepted
+from src.services.sync_service import sync_catalog_from_platforms
 
 router = APIRouter(
     prefix="/catalog",
@@ -158,3 +162,28 @@ async def delete_catalog_title(
     await invalidate_catalog_cache(redis)
 
     return {"message": "Title deleted successfully"}
+
+
+@router.post(
+    "/sync",
+    response_model=SyncAccepted,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def trigger_catalog_sync(
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    redis: Redis = Depends(get_redis),
+):
+    """
+    Schedule background synchronization of movies.
+    """
+
+    background_tasks.add_task(
+        sync_catalog_from_platforms,
+        redis,
+    )
+
+    return SyncAccepted(
+        message="Catalog synchronization scheduled successfully",
+        status="accepted",
+    )

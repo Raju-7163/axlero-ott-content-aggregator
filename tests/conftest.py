@@ -18,6 +18,7 @@ from src.models import Genre, Platform, Title, User
 from src.models.base import Base
 
 import fakeredis.aioredis
+from src.services import sync_service
 
 # Get the test database URL
 TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
@@ -191,3 +192,16 @@ def fake_redis():
     yield redis
 
     asyncio.run(redis.aclose())
+
+
+@pytest.fixture(autouse=True)
+def override_background_database(monkeypatch):
+    """
+    Make background tasks use the test database.
+    """
+
+    monkeypatch.setattr(
+        sync_service,
+        "AsyncSessionLocal",
+        TestSessionLocal,
+    )
