@@ -8,7 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.core.database import AsyncSessionLocal
 from src.core.security import decode_access_token
 from src.models.user import User
+from redis.asyncio import Redis
 
+from src.core.redis import redis_client
 
 security = HTTPBearer(auto_error=False)
 
@@ -71,3 +73,10 @@ async def get_current_user(
         )
 
     return user
+
+async def get_redis() -> Redis:
+    """
+    Provide the Redis client for an API request.
+    """
+
+    return redis_client

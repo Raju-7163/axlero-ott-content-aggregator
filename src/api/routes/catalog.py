@@ -12,6 +12,17 @@ from src.services.catalog_service import (
     delete_title,
 )
 
+from redis.asyncio import Redis
+
+from src.api.dependencies import get_redis
+
+from src.services.catalog_cache_service import (
+    generate_catalog_cache_key,
+    get_cached_catalog,
+    cache_catalog_titles,
+    invalidate_catalog_cache,
+)
+
 
 router = APIRouter(
     prefix="/catalog",
@@ -28,9 +39,14 @@ async def create_catalog_title(
     title_data: TitleCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    redis: Redis = Depends(get_redis),
 ):
     try:
-        return await create_title(db, title_data)
+        title = await create_title(db, title_data)
+
+        await invalidate_catalog_cache(redis)
+
+        return title
 
     except ValueError as error:
         raise HTTPException(
@@ -45,13 +61,39 @@ async def read_all_titles(
     release_year: int | None = None,
     platform: str | None = None,
     db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
 ):
-    return await get_all_titles(
+    cache_key = generate_catalog_cache_key(
+        genre=genre,
+        release_year=release_year,
+        platform=platform,
+    )
+
+    # Check Redis first
+    cached_titles = await get_cached_catalog(
+        redis,
+        cache_key,
+    )
+
+    if cached_titles is not None:
+        return cached_titles
+
+    # Cache miss: retrieve results from PostgreSQL
+    titles = await get_all_titles(
         db=db,
         genre=genre,
         release_year=release_year,
         platform=platform,
     )
+
+    # Store results in Redis
+    await cache_catalog_titles(
+        redis,
+        cache_key,
+        titles,
+    )
+
+    return titles
 
 
 @router.get("/{title_id}", response_model=TitleResponse)
@@ -76,6 +118,7 @@ async def update_catalog_title(
     title_data: TitleUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    redis: Redis = Depends(get_redis),
 ):
     try:
         title = await update_title(db, title_id, title_data)
@@ -85,6 +128,8 @@ async def update_catalog_title(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Title not found",
             )
+
+        await invalidate_catalog_cache(redis)
 
         return title
 
@@ -100,6 +145,7 @@ async def delete_catalog_title(
     title_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    redis: Redis = Depends(get_redis),
 ):
     deleted = await delete_title(db, title_id)
 
@@ -108,5 +154,7 @@ async def delete_catalog_title(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Title not found",
         )
+
+    await invalidate_catalog_cache(redis)
 
     return {"message": "Title deleted successfully"}

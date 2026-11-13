@@ -12,11 +12,12 @@ from src.core.security import create_access_token, hash_password
 
 load_dotenv()
 
-from src.api.dependencies import get_db
+from src.api.dependencies import get_db, get_redis
 from src.main import app
 from src.models import Genre, Platform, Title, User
 from src.models.base import Base
 
+import fakeredis.aioredis
 
 # Get the test database URL
 TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
@@ -72,17 +73,22 @@ def test_db():
 
 
 @pytest.fixture
-def client(test_db):
+def client(test_db, fake_redis):
     async def override_get_db():
         async with TestSessionLocal() as session:
             yield session
 
+    async def override_get_redis():
+        return fake_redis
+
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_redis] = override_get_redis
 
     with TestClient(app) as test_client:
         yield test_client
 
     app.dependency_overrides.pop(get_db, None)
+    app.dependency_overrides.pop(get_redis, None)
 
 
 @pytest.fixture
@@ -175,3 +181,13 @@ def catalog_data(test_db):
         "comedy_show": "Comedy Show",
         "drama_movie": "Drama Movie",
     }
+
+@pytest.fixture
+def fake_redis():
+    redis = fakeredis.aioredis.FakeRedis(
+        decode_responses=True,
+    )
+
+    yield redis
+
+    asyncio.run(redis.aclose())
