@@ -87,18 +87,45 @@ async def create_title(
 
 async def get_all_titles(
     db: AsyncSession,
+    genre: str | None = None,
+    release_year: int | None = None,
+    platform: str | None = None,
 ) -> list[Title]:
     """
-    Retrieve all movies and TV shows.
+    Retrieve all titles with optional genre, year,
+    and platform filters.
     """
-    result = await db.execute(
+
+    query = (
         select(Title)
         .options(
             selectinload(Title.genres),
             selectinload(Title.platforms),
         )
-        .order_by(Title.id)
     )
+
+    # Filter by genre
+    if genre:
+        query = query.where(
+            Title.genres.any(Genre.name.ilike(genre))
+        )
+
+    # Filter by release year
+    if release_year is not None:
+        query = query.where(
+            Title.release_year == release_year
+        )
+
+    # Filter by streaming platform
+    if platform:
+        query = query.where(
+            Title.platforms.any(Platform.name.ilike(platform))
+        )
+
+    # Sort results by title ID
+    query = query.order_by(Title.id)
+
+    result = await db.execute(query)
 
     return result.scalars().all()
 

@@ -41,9 +41,17 @@ async def create_catalog_title(
 
 @router.get("", response_model=list[TitleResponse])
 async def read_all_titles(
+    genre: str | None = None,
+    release_year: int | None = None,
+    platform: str | None = None,
     db: AsyncSession = Depends(get_db),
 ):
-    return await get_all_titles(db)
+    return await get_all_titles(
+        db=db,
+        genre=genre,
+        release_year=release_year,
+        platform=platform,
+    )
 
 
 @router.get("/{title_id}", response_model=TitleResponse)
